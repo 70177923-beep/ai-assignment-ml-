@@ -1,0 +1,101 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,margin=13mm]{geometry}
+\usepackage{times}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\setlength{\columnsep}{6mm}
+
+\begin{document}
+\twocolumn[
+\begin{center}
+{\small\textsc{The University of Lahore $\bullet$ Department of Intelligent Systems $\bullet$ AI-101 Introduction to Artificial Intelligence}}\\[3pt]
+{\Large\textbf{Task A2: Predicting Concrete Compressive Strength}}\\[3pt]
+\textbf{Naveed Abbas} \;|\; Roll No. 70177923 \;|\; Section B\\[2pt]
+{\footnotesize Repository: \texttt{https://github.com/naveedabbas/AI101-ML-Assignment-70177923} \;|\; Instructor: Dr. Muhammad Awais, AI Architect}
+\end{center}
+\vspace{4pt}
+]
+
+\section{Introduction}
+Laboratory testing of concrete compressive strength takes up to 28 days, motivating data-driven mix-design prediction. We compare five regression models on UCI Concrete Compressive Strength with and without engineered features (\texttt{Water/Cement} and $\log(\text{Age})$). Gradient Boosting achieved the best 5-fold CV RMSE ($4.48\pm0.41$ MPa) and test MAE (2.59 MPa; $R^2=0.940$), while engineered features lifted Linear Regression $R^2$ from 0.580 to 0.814.
+
+\section{Problem Statement}
+Given $\mathbf{x}\in\mathbb{R}^8$ (or $\mathbb{R}^{10}$ with engineered features) encoding seven mix ingredients (kg/m$^3$) and age (days), learn $f:\mathbf{x}\mapsto y\in\mathbb{R}_+$ predicting strength (MPa), evaluated by RMSE, MAE, $R^2$, and 5-fold CV RMSE under strong non-linear age saturation.
+
+\section{Dataset Used}
+UCI Concrete Compressive Strength (ID 165; CC BY 4.0) \cite{yeh}. Zero missing values; 25 exact duplicates were removed before splitting, leaving 1,005 unique samples (804 train / 201 test).
+
+\section{Dataset Statistics}
+\begin{table}[h]
+\centering
+\caption{Dataset statistics (UCI Concrete Compressive Strength).}
+\footnotesize
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (cleaned / removed) & 1,005 (25 dups removed) \\
+Features (raw / engineered) & 8 / 10 numeric \\
+Target range & 2.33 -- 82.60 MPa \\
+Target mean $\pm$ sd & $35.25 \pm 16.28$ MPa \\
+Age skew $\to \log(\text{Age})$ skew & $3.254 \to -0.143$ \\
+Train / CV / Test & 804 / 5-fold / 201 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/A2_eda_overview.png}
+\caption{EDA: age skewness, target strength, non-linear age curve, and water/cement ratio ($r=-0.49$).}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised regression comparing Linear Regression, Poly+Ridge, Random Forest, Gradient Boosting, and MLPRegressor \cite{sklearn} inside leak-free \texttt{Pipeline}s.
+\subsection{Data Split Approach}
+80/20 split (\texttt{RANDOM\_STATE=42}); 5-fold CV tuning on training data only; single held-out test evaluation.
+\subsection{Parameter Settings}
+Poly+Ridge: deg 3, $\alpha=0.1$; RF: 300 trees, unlimited depth; GB: 200 trees, lr=0.1, depth=5; MLP: (128,64), $\alpha=0.1$, early stopping.
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[h]
+\centering
+\caption{Test results ($N=201$): Raw (8) / Engineered (10). Best in bold.}
+\scriptsize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{RMSE (R/E)} & \textbf{MAE (R/E)} & \textbf{$R^2$ (R/E)} & \textbf{CV RMSE} \\
+\midrule
+Linear Regression & 11.19 / 7.45 & 8.89 / 5.77 & 0.580 / 0.814 & 6.85 $\pm$ 0.18 \\
+Poly + Ridge & 6.52 / 5.50 & 4.67 / 3.83 & 0.858 / 0.899 & 5.23 $\pm$ 0.52 \\
+Random Forest & 5.22 / 4.89 & 3.52 / 3.38 & 0.909 / 0.920 & 5.17 $\pm$ 0.33 \\
+Gradient Boosting & 4.12 / 4.23 & 2.66 / \textbf{2.59} & 0.943 / 0.940 & 4.48 $\pm$ 0.41 \\
+MLPRegressor & 5.35 / 4.58 & 3.77 / 3.14 & 0.904 / 0.929 & 5.12 $\pm$ 0.34 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/A2_pred_residuals_importance.png}
+\caption{Gradient Boosting predicted vs.\ actual, residuals, and feature importances.}
+\end{figure}
+
+\subsection{Analysis}
+Raw OLS under-performs ($R^2=0.580$) because concrete strength saturates logarithmically with age and follows Abrams' inverse water/cement ratio law, violating linearity. Engineered features dramatically improved linear/smooth models (OLS RMSE $11.19\to7.45$, MLP $5.35\to4.59$) while giving smaller gains to trees (which are invariant to monotonic $\log$ transforms). Largest errors occur at 28-day high-strength outliers (worst $|e|=31.06$ MPa at 81.75 MPa actual). Feature importance confirms \texttt{Water/Cement} (35.0\%) and age (38.1\%) drive 73\% of strength.
+
+\section{Conclusion}
+Gradient Boosting achieved CV RMSE 4.48 MPa and test $R^2=0.940$, while domain features strongly lifted parametric and neural models. Next, monotonic constraints on age and cement can further regularise extreme-mix predictions.
+
+\section*{AI Use Disclosure}
+I used an AI coding assistant (Antigravity / Gemini) for structuring the scikit-learn CV pipelines, plotting scripts, and IEEE report typesetting. The following parts were generated or substantially assisted by AI: boilerplate grid-search and plotting cells in \texttt{A2\_notebook.ipynb} and LaTeX formatting. I verified this content by executing the notebook end-to-end and cross-checking every metric against notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{2}
+\bibitem{yeh} I.-C. Yeh, ``Modeling of strength of high-performance concrete using artificial neural networks,'' \textit{Cement and Concrete Research}, vol. 28, no. 12, pp. 1797--1808, 1998.
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+\end{document}
