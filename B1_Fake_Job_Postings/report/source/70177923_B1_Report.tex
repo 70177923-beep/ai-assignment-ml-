@@ -1,0 +1,115 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,margin=13mm]{geometry}
+\usepackage{times}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\setlength{\columnsep}{6mm}
+
+\begin{document}
+\twocolumn[
+\begin{center}
+{\small\textsc{The University of Lahore $\bullet$ Department of Intelligent Systems $\bullet$ AI-101 Introduction to Artificial Intelligence}}\\[3pt]
+{\Large\textbf{Task B1: Detecting Fraudulent Job Postings (EMSCAD)}}\\[3pt]
+\textbf{Naveed Abbas} \;|\; Roll No. 70177923 \;|\; Section B\\[2pt]
+{\footnotesize Repository: \texttt{https://github.com/naveedabbas/AI101-ML-Assignment-70177923} \;|\; Instructor: Dr. Muhammad Awais, AI Architect}
+\end{center}
+\vspace{4pt}
+]
+
+\section{Introduction}
+Fraudulent job advertisements account for under 5\% of listings on recruitment platforms yet inflict major financial harm. We combine structured flags, missingness indicators, and TF-IDF uni/bigrams in a leak-free \texttt{ColumnTransformer} pipeline on EMSCAD. Class-balanced LightGBM on combined features achieved the best test PR-AUC (0.938) and Fraud F1 (0.858; ROC-AUC 0.994), outperforming text-only (+4.75 F1) and structured-only (+6.91 F1).
+
+\section{Problem Statement}
+Given a mixed job posting $\mathbf{x}=(\mathbf{x}_{\text{struct}},t)$, learn an imbalanced binary classifier $f:\mathbf{x}\mapsto y\in\{0,1\}$ where $y=1$ denotes fraudulent (4.86\%), evaluated by Fraud F1 and PR-AUC.
+
+\section{Dataset Used}
+EMSCAD Real or Fake Job Postings (Kaggle; 17,880 rows $\times$ 17 inputs) \cite{emscad}. Removing 281 exact duplicate postings before splitting left 17,599 unique ads (856 fraud, 16,743 real). Missingness is high in \texttt{salary\_range} (84.0\%) and \texttt{department} (64.6\%).
+
+\section{Dataset Statistics}
+\begin{table}[h]
+\centering
+\caption{Cleaned EMSCAD dataset, text-length, and vocabulary statistics.}
+\footnotesize
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (cleaned / removed) & 17,599 (281 dups) \\
+Class balance (Real / Fraud) & 95.14\% / 4.86\% \\
+Fraud rate: No Logo vs.\ Logo & 15.84\% vs.\ 2.02\% \\
+Length (mean / median) & 374.4 / 349.0 words \\
+Train vocab (raw $\to$ cap) & 330,048 $\to$ 20,000 \\
+Train / Val / Test (70/15/15) & 12,319 / 2,640 / 2,640 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/B1_eda_overview.png}
+\caption{EMSCAD EDA: missingness, logo fraud rate, employment type, and posting word count.}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised imbalanced binary classification comparing Logistic Regression, Calibrated Linear SVM, and LightGBM \cite{sklearn,lgbm} with \texttt{class\_weight='balanced'} inside a \texttt{ColumnTransformer}.
+\subsection{Data Split Approach}
+Stratified 70/15/15 split (\texttt{RANDOM\_STATE=42}); hyperparameters and decision thresholds tuned strictly on validation; single test evaluation.
+\subsection{Parameter Settings}
+LogReg: $C=10$, th=0.65; Linear SVM: $C=1$, th=0.35; LightGBM: 300 trees, lr=0.05, 31 leaves, th=0.29.
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[h]
+\centering
+\caption{Test-set results ($N=2{,}640$; 128 fraud). Best in bold.}
+\scriptsize
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Th} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{PR-AUC} & \textbf{ROC} \\
+\midrule
+Logistic Regression & 0.65 & 0.882 & 0.820 & 0.850 & 0.925 & 0.990 \\
+Linear SVM (Calib.) & 0.35 & 0.891 & 0.828 & \textbf{0.858} & 0.930 & 0.990 \\
+LightGBM & 0.29 & 0.865 & 0.852 & \textbf{0.858} & \textbf{0.938} & \textbf{0.994} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Mandatory modality ablation (LightGBM, test set).}
+\scriptsize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Feature Set} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{PR-AUC} & \textbf{ROC} \\
+\midrule
+Structured only & 0.926 & 0.688 & 0.789 & 0.881 & 0.987 \\
+Text only (TF-IDF) & 0.801 & 0.820 & 0.811 & 0.894 & 0.989 \\
+Combined (Struct + Text) & 0.865 & 0.852 & 0.858 & 0.938 & 0.994 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/B1_pr_curve_and_cm.png}
+\caption{(a) Test Precision--Recall curves; (b) LightGBM confusion matrix ($t=0.29$).}
+\end{figure}
+
+\subsection{Analysis}
+A trivial always-real model scores 95.14\% accuracy with 0.000 Fraud F1, proving accuracy is misleading. Combining text and structured metadata beat both alone (+4.75 F1 over text, +6.91 over structured). Top fraud cues include \texttt{link}, \texttt{aptitude staffing}, \texttt{earn}, missing company logo (15.84\% fraud rate), and Oil \& Energy/Accounting sectors. Top false positives (Office PA, Teaching Assistant, Restaurant Managers) were legitimate ads missing logos and company profiles.
+
+\section{Conclusion}
+Balanced LightGBM on combined TF-IDF and metadata reached 0.938 PR-AUC and 0.858 Fraud F1. Missing branding cues were strong fraud indicators but caused most false alarms on small legitimate employers.
+
+\section*{AI Use Disclosure}
+I used an AI coding assistant (Antigravity / Gemini) for structuring the \texttt{ColumnTransformer} pipeline, threshold tuning, ablation loop, plotting scripts, and IEEE report typesetting. The following parts were generated or substantially assisted by AI: boilerplate code in \texttt{B1\_notebook.ipynb} and LaTeX formatting. I verified this content by executing the notebook end-to-end and checking every metric against notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{3}
+\bibitem{emscad} S. Vidros et al., ``Automatic detection of online recruitment frauds,'' \textit{Future Internet}, vol. 9, no. 1, p. 6, 2017.
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{lgbm} G. Ke et al., ``LightGBM,'' \textit{NeurIPS}, 2017.
+\end{thebibliography}
+\end{document}
