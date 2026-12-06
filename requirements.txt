@@ -1,0 +1,22 @@
+# AI-101 Machine Learning Assignment — Python 3.11 Dependencies
+# Tested with Python 3.11.18 (CPU PyTorch)
+
+numpy>=2.0.0
+pandas>=2.2.0
+scipy>=1.14.0
+scikit-learn>=1.5.0
+lightgbm>=4.3.0
+matplotlib>=3.9.0
+seaborn>=0.13.0
+jupyter>=1.0.0
+nbformat>=5.10.0
+nbconvert>=7.16.0
+ipykernel>=6.29.0
+
+# Pool C (Sequence-to-Sequence NMT)
+torch>=2.3.0
+transformers>=4.44.0
+datasets>=3.0.0
+sentencepiece>=0.2.0
+sacrebleu>=2.4.0
+protobuf>=4.25.0
