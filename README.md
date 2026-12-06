@@ -14,6 +14,7 @@
 | **Graded Tasks Attempted** | **A1** (Pool A), **B3** (Pool B), **C1** (Pool C) |
 | **Bonus (All 9 Tasks)** | No (3 graded tasks — 1 per pool) |
 | **AI Use Disclosure** | [`AI_DISCLOSURE.md`](./AI_DISCLOSURE.md) |
+| **Repository** | [https://github.com/70177923-beep/ai-assignment-ml-](https://github.com/70177923-beep/ai-assignment-ml-) |
 
 ---
 
