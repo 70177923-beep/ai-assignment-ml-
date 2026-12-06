@@ -1,0 +1,116 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,margin=13mm]{geometry}
+\usepackage{times}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\setlength{\columnsep}{6mm}
+
+\begin{document}
+\twocolumn[
+\begin{center}
+{\small\textsc{The University of Lahore $\bullet$ Department of Intelligent Systems $\bullet$ AI-101 Introduction to Artificial Intelligence}}\\[3pt]
+{\Large\textbf{Task B2: Predicting Wine Critic Scores from Tasting Notes \& Metadata}}\\[3pt]
+\textbf{Naveed Abbas} \;|\; Roll No. 70177923 \;|\; Section B\\[2pt]
+{\footnotesize Repository: \texttt{https://github.com/naveedabbas/AI101-ML-Assignment-70177923} \;|\; Instructor: Dr. Muhammad Awais, AI Architect}
+\end{center}
+\vspace{4pt}
+]
+
+\section{Introduction}
+WineEnthusiast critic scores (80--100) combine sensory tasting notes with bottle price and origin metadata. After strictly deduplicating 280,901 raw rows to 169,430 unique reviews, Ridge Regression on combined TF-IDF and metadata achieved the best test RMSE (1.473, MAE 1.152, $R^2=0.783$), adding $+0.253$ $R^2$ over metadata alone ($R^2=0.530$).
+
+\section{Problem Statement}
+Given $\mathbf{x}=(\log(\text{price}), m_{\text{price}}, L_{\text{desc}}, \mathbf{x}_{\text{cat}}, t)$, learn $f:\mathbf{x}\mapsto y\in[80,100]$ evaluated by MAE, RMSE, $R^2$, and band-wise MAE after pre-split deduplication.
+
+\section{Dataset Used}
+Wine Reviews (WineEnthusiast; Kaggle \texttt{zynicide/wine-reviews}; CC BY-NC-SA 4.0) \cite{wine}. Removing 111,471 exact duplicates before splitting yielded 169,430 unique reviews (7.56\% missing prices).
+
+\section{Dataset Statistics}
+\begin{table}[h]
+\centering
+\caption{Deduplicated WineEnthusiast statistics.}
+\footnotesize
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (raw $\to$ clean) & 280,901 $\to$ 169,430 \\
+Target range / mean$\pm$sd & 80--100 / $88.24\pm3.14$ \\
+Corr(pts, $\log P$) / len & $+0.614$ / $+0.501$ \\
+Note len (mean / med) & 40.4 / 40.0 words \\
+Train vocab (raw $\to$ cap) & 186,173 $\to$ 20,000 \\
+Train / Val / Test & 135,544 / 16,943 / 16,943 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/B2_eda_overview.png}
+\caption{EDA: points distribution, $\log(\text{price})$ correlation, top-10 countries, and note length.}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised regression comparing Mean Baseline, Ridge, SGDRegressor, and LightGBM \cite{sklearn,lgbm} inside a \texttt{ColumnTransformer} ($\log(\text{price})$ + missing flag, top-50 OHE metadata, 20k sublinear TF-IDF 1--2 grams).
+\subsection{Data Split Approach}
+80/10/10 split (\texttt{RANDOM\_STATE=42}) strictly after deduplication; tuned on validation RMSE; evaluated once on test.
+\subsection{Parameter Settings}
+Ridge: $\alpha=3.0$; SGD: $\alpha=10^{-4}$; LightGBM: 400 trees, lr=0.06, 63 leaves.
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[h]
+\centering
+\caption{Clean test-set results ($N=16{,}943$). Best in bold.}
+\scriptsize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Model} & \textbf{MAE} & \textbf{RMSE} & \textbf{$R^2$} \\
+\midrule
+Mean Baseline & 2.578 & 3.159 & -0.000 \\
+Ridge Regression & 1.151 & \textbf{1.473} & \textbf{0.783} \\
+SGDRegressor & 1.590 & 2.589 & 0.329 \\
+LightGBM & \textbf{1.151} & 1.476 & 0.782 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Mandatory modality ablation (Ridge, test set).}
+\scriptsize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Feature Set} & \textbf{MAE} & \textbf{RMSE} & \textbf{$R^2$} \\
+\midrule
+Metadata only & 1.718 & 2.167 & 0.529 \\
+Text only (TF-IDF) & 1.308 & 1.665 & 0.722 \\
+Combined (Meta + Text) & 1.151 & 1.473 & 0.783 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/B2_residuals_bands_ablation.png}
+\caption{(a) Ridge residuals; (b) MAE per points band; (c) modality ablation $R^2$.}
+\end{figure}
+
+\subsection{Analysis}
+Tasting notes add $+0.253$ $R^2$ over price/origin metadata alone ($0.530\to0.783$). Top positive Ridge words are \texttt{beautiful} (+6.59), \texttt{delicious} (+6.34), \texttt{gorgeous} (+6.24), \texttt{complex} (+6.01); top negative are \texttt{lacks} ($-6.59$), \texttt{sour} ($-4.85$), \texttt{vegetal} ($-4.75$), \texttt{thin} ($-4.50$). Extremes suffer highest MAE (80--84: 1.46, bias $+1.13$; 95--100: 1.90, bias $-1.69$) due to regression to the mean. Skipping deduplication caused 64.0\% verbatim test overlap and artificially inflated Ridge $R^2$ to 0.800 (RMSE 1.401).
+
+\section{Conclusion}
+Ridge Regression combining TF-IDF tasting notes with metadata achieved 1.152 MAE and 0.783 $R^2$, while deduplication proved critical to prevent 64\% test leakage.
+
+\section*{AI Use Disclosure}
+I used an AI coding assistant (Antigravity / Gemini) for structuring the deduplication pipeline, \texttt{ColumnTransformer}, ablation loop, plotting scripts, and IEEE report typesetting. The following parts were generated or substantially assisted by AI: boilerplate code in \texttt{B2\_notebook.ipynb} and LaTeX formatting. I verified this content by executing the notebook end-to-end and verifying every metric directly against notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{3}
+\bibitem{wine} Z. Thoutt, ``Wine Reviews (WineEnthusiast),'' Kaggle, 2017.
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn,'' \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{lgbm} G. Ke et al., ``LightGBM,'' \textit{NeurIPS}, 2017.
+\end{thebibliography}
+\end{document}
