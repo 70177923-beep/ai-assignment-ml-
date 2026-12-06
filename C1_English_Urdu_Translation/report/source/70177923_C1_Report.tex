@@ -1,0 +1,130 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,margin=13mm]{geometry}
+\usepackage{times}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\setlength{\columnsep}{6mm}
+
+\begin{document}
+\twocolumn[
+\begin{center}
+{\small\textsc{The University of Lahore $\bullet$ Department of Intelligent Systems $\bullet$ AI-101 Introduction to Artificial Intelligence}}\\[3pt]
+{\Large\textbf{Task C1: English-to-Urdu Neural Machine Translation}}\\[3pt]
+\textbf{Naveed Abbas} \;|\; Roll No. 70177923 \;|\; Section B\\[2pt]
+{\footnotesize Repository: \texttt{https://github.com/naveedabbas/AI101-ML-Assignment-70177923} \;|\; Instructor: Dr. Muhammad Awais, AI Architect}
+\end{center}
+\vspace{4pt}
+]
+
+\section{Introduction}
+English-to-Urdu neural machine translation (NMT) requires bridging opposite script directions, SVO-to-SOV reordering, rich Urdu morphology, and web-mined corpus noise. On OPUS-100 (\texttt{en-ur}), we build a five-stage cleaning pipeline, train 8k SentencePiece BPE tokenisers strictly on training data, train a Bidirectional GRU encoder--decoder with Luong general attention from scratch on 50,000 cleaned pairs, compare greedy vs.\ beam search ($k=4$), and benchmark against pretrained MarianMT (\texttt{Helsinki-NLP/opus-mt-en-ur}). Our from-scratch BiGRU+Luong model reached 3.87 sacreBLEU (16.77 chrF) with greedy decoding and beat greedy on all 1--20 word buckets under beam search (3.27 overall due to brevity penalty on 21+ word sentences), while pretrained MarianMT reached 24.00 sacreBLEU (41.18 chrF) on the 2,000 test pairs.
+
+\section{Problem Statement}
+Given an English sequence $\mathbf{x}=(x_1,\dots,x_S)\in\mathcal{V}_{\text{en}}^*$, learn $p_\theta(\mathbf{y}\mid\mathbf{x})=\prod_{t=1}^T p_\theta(y_t\mid y_{<t},\mathbf{x})$ generating an Urdu sequence $\mathbf{y}\in\mathcal{V}_{\text{ur}}^*$. Primary metrics are corpus \texttt{sacreBLEU} and \texttt{chrF} on the 2,000 official test pairs under noisy parallel corpora, morphological OOV sparsity, and CPU compute limits.
+
+\section{Dataset Used}
+OPUS-100 (\texttt{Helsinki-NLP/opus-100}, config \texttt{en-ur}) \cite{opus100}. From 753,913 raw training pairs, filtering removed empty strings, exact duplicates ($\to$ 724,408), non-Urdu targets ($\to$ 722,898), sentences $>30$ tokens ($\to$ 434,249), and length ratio $>3$ ($\to$ 431,215). We sampled 50,000 cleaned train pairs (\texttt{seed=42}), cleaned validation to 1,331 pairs, and kept all 2,000 official test pairs unmodified.
+
+\section{Dataset Statistics}
+\begin{table}[h]
+\centering
+\caption{OPUS-100 (\texttt{en-ur}) sequence-length, vocabulary, and OOV statistics.}
+\footnotesize
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Train / Val / Test & 50,000 / 1,331 / 2,000 \\
+EN length (mean / median) & 13.86 / 13.0 words \\
+UR length (mean / median) & 16.04 / 15.0 words \\
+Word vocab (EN / UR) & 31,815 / 19,542 \\
+Test OOV: Word (EN / UR) & 5.96\% / 4.74\% \\
+Test OOV: BPE-8k (EN / UR) & 0.0\% / 1.264\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C1_eda_cleaning_and_lengths.png}
+\caption{(a) Five-stage OPUS-100 cleaning funnel; (b) English and Urdu token length distributions.}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised seq2seq comparing Model 1 (1-layer BiGRU encoder + Luong general attention \cite{luong} + GRU decoder, 2,833,920 params) against pretrained MarianMT (\texttt{opus-mt-en-ur} \cite{marianmt}). Separate 8k SentencePiece BPE tokenisers \cite{spm} were chosen over word-level vocabularies to reduce Urdu test OOV from 4.74\% to 1.264\%.
+
+\subsection{Data Split Approach}
+Official splits (50k cleaned train / 1,331 val / 2,000 test, \texttt{seed=42}). BPE models were fitted strictly on the 50k train split. Hardware: Intel Core i5-14400 CPU (8 threads); Model 1 trained 6 epochs (best epoch 6, val loss 4.373) in 20.5 min.
+
+\subsection{Parameter Settings}
+\begin{table}[h]
+\centering
+\caption{Architecture and hyperparameter settings.}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Model} & \textbf{Architecture \& Training} & \textbf{Decoding} \\
+\midrule
+Model 1 & BiGRU 192($\times$2)/192, emb 128, Luong attn, AdamW lr=4e-3, bs=256, ES=2 & Greedy vs.\ Beam ($k=4$) \\
+Model 2 & Pretrained 6L/6L MarianMT Transformer & Beam ($k=2$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[h]
+\centering
+\caption{Test-set results on 2,000 official pairs (sacreBLEU \cite{sacrebleu}, chrF). Best in bold.}
+\scriptsize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{BLEU} & \textbf{chrF} & \textbf{BP} & \textbf{Time} \\
+\midrule
+Model 1: BiGRU+Attn (Greedy) & 3.87 & 16.77 & 0.733 & 4s \\
+Model 1: BiGRU+Attn (Beam $k=4$) & 3.27 & 15.28 & 0.371 & 47s \\
+\textbf{Model 2: MarianMT} & \textbf{24.00} & \textbf{41.18} & \textbf{0.864} & 225s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C1_loss_and_length_bleu.png}
+\caption{(a) Model 1 training/validation loss curves; (b) sacreBLEU by source-length bucket.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C1_attention_heatmaps.png}
+\caption{Luong general attention heatmaps for two test sentences illustrating learned alignments.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../figures/C1_ten_examples_urdu.png}
+\caption{Ten example English-to-Urdu test translations (Source, Reference, Model 1 Beam, Model 2 MarianMT).}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Gap \& Contamination:} MarianMT exceeds Model 1 (Beam) by +20.73 BLEU due to Transformer depth (6L/6L, ~75M params), millions of OPUS training pairs, and likely OPUS corpus/domain contamination.
+\textbf{Errors:} BPE kept \texttt{<unk>} low (116 noisy test cases); dominant errors are domain-bias hallucination (religious phrasing on subtitle sentences), SVO$\to$SOV reordering drift, and repetition (126 sentences, 6.3\%).
+\textbf{Length \& Beam Search:} Beam search ($k=4$) beat greedy on every 1--20 word bucket (3.67 vs.\ 1.21 on 1--5; 5.20 vs.\ 3.57 on 6--10; 6.43 vs.\ 6.02 on 11--15; 5.89 vs.\ 5.77 on 16--20), but scored slightly lower overall (3.27 vs.\ 3.87) due to a harsh brevity penalty (BP 0.371 vs.\ 0.733) on 21+ word sentences (1.67 BLEU).
+
+\section{Conclusion}
+Five-stage filtering and 8k BPE reduced Urdu test OOV from 4.74\% to 1.264\% and enabled our scratch BiGRU+Luong model to reach 3.87 greedy / 3.27 beam BLEU, with beam search beating greedy on all 1--20 word sentences. Pretrained MarianMT reached 24.00 BLEU, underscoring the role of scale and Transformer attention. Next, we would train a 4-layer Transformer on 250k+ domain-balanced pairs on GPU.
+
+\section*{AI Use Disclosure}
+I used an AI coding assistant (Antigravity / Gemini) for structuring the PyTorch BiGRU+Luong attention model, beam-search loop, plotting scripts, and IEEE report typesetting. The following parts were generated or substantially assisted by AI: PyTorch module boilerplate, evaluation cells in \texttt{C1\_notebook.ipynb}, and LaTeX formatting. I verified this content by executing the full notebook end-to-end and verifying every BLEU/chrF score, loss curve, attention map, and Urdu translation directly against notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{5}
+\bibitem{opus100} B. Zhang et al., ``Improving Massively Multilingual NMT and Zero-Shot Translation,'' \textit{ACL}, 2020.
+\bibitem{marianmt} J. Tiedemann and S. Thottingal, ``OPUS-MT,'' \textit{EAMT}, 2020.
+\bibitem{luong} M.-T. Luong, H. Pham, and C. D. Manning, ``Effective Approaches to Attention-based Neural Machine Translation,'' \textit{EMNLP}, 2015.
+\bibitem{spm} T. Kudo and J. Richardson, ``SentencePiece,'' \textit{EMNLP}, 2018.
+\bibitem{sacrebleu} M. Post, ``A Call for Clarity in Reporting BLEU Scores,'' \textit{WMT}, 2018.
+\end{thebibliography}
+\end{document}
